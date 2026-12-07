@@ -22,10 +22,10 @@
 #   :0.3-rocm       — major.minor floating tag, ROCm build
 #   :sha-xxxx-rocm  — specific commit SHA, ROCm build
 #
-# Images land at: ghcr.io/debpalash/voicestudio, the legacy GHCR alias
-# ghcr.io/debpalash/omnivoice-studio, and docker.io/palashdeb/omnivoice-studio
-# (Docker Hub push gated on the DOCKERHUB_USERNAME/DOCKERHUB_TOKEN secrets;
-# if unset the build still pushes to GHCR.)
+# The canonical upstream repository (debpalash/VoiceStudio) publishes to
+# ghcr.io/debpalash/voicestudio, its legacy GHCR alias, and
+# docker.io/palashdeb/omnivoice-studio. Forks run build-only; they do not
+# publish into upstream-owned registries or choose a separate image namespace.
 #
 # On main pushes the Docker Hub repository overview is also synced from
 # deploy/dockerhub-overview.md (source of truth for the hub.docker.com page).
@@ -120,17 +120,17 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Log in to GHCR
+        if: github.repository == 'debpalash/VoiceStudio'
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Docker Hub login — only when the secret is present, so forks / runs
-      # without the credential still publish to GHCR.
+      # Enable Docker Hub credentials only in the canonical publishing repository.
       - name: Check Docker Hub credentials
         id: dockerhub
-        run: echo "enabled=${{ secrets.DOCKERHUB_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
+        run: echo "enabled=${{ github.repository == 'debpalash/VoiceStudio' && secrets.DOCKERHUB_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
 
       - name: Log in to Docker Hub
         if: steps.dockerhub.outputs.enabled == 'true'
@@ -172,7 +172,7 @@ jobs:
         with:
           context: .
           file: deploy/Dockerfile
-          push: true
+          push: ${{ github.repository == 'debpalash/VoiceStudio' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
@@ -182,7 +182,7 @@ jobs:
       # coordinate. The explicit ref is validated against package.json before
       # the freshly built sha tag is promoted in both registries.
       - name: Backfill canonical GHCR release tags
-        if: inputs.backfill_release
+        if: inputs.backfill_release && github.repository == 'debpalash/VoiceStudio'
         shell: bash
         env:
           DOCKERHUB_ENABLED: ${{ steps.dockerhub.outputs.enabled }}
@@ -281,17 +281,17 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Log in to GHCR
+        if: github.repository == 'debpalash/VoiceStudio'
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Same Docker Hub gating as the CUDA job: push there only when the
-      # secret exists, so forks still publish to GHCR.
+      # Same canonical-repository publication gate as the CUDA job.
       - name: Check Docker Hub credentials
         id: dockerhub
-        run: echo "enabled=${{ secrets.DOCKERHUB_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
+        run: echo "enabled=${{ github.repository == 'debpalash/VoiceStudio' && secrets.DOCKERHUB_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
 
       - name: Log in to Docker Hub
         if: steps.dockerhub.outputs.enabled == 'true'
@@ -334,13 +334,13 @@ jobs:
           build-args: |
             BASE_IMAGE=rocm/pytorch:rocm7.2.4_ubuntu24.04_py3.12_pytorch_release_2.8.0
             GPU_FLAVOR=rocm
-          push: true
+          push: ${{ github.repository == 'debpalash/VoiceStudio' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
 
       - name: Backfill canonical GHCR release tags (ROCm)
-        if: inputs.backfill_release
+        if: inputs.backfill_release && github.repository == 'debpalash/VoiceStudio'
         shell: bash
         env:
           DOCKERHUB_ENABLED: ${{ steps.dockerhub.outputs.enabled }}
